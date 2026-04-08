@@ -15,3 +15,12 @@ temp_data/
 output
 *.jpg
 test_query.ipynb
+
+.rald_venv/
+my_data/
+processed_rfbeam/
+processed_static/
+synthetic_data/
+pcdet/
+
+pretrained/

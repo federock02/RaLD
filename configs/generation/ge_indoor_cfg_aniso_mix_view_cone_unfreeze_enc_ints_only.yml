@@ -1,18 +1,18 @@
 system: 
-  device: cuda:3
+  device: cuda:0
   # device: cuda  # set to 'cuda' for distributed training
   seed: 1024
   expname: mix_indoor_inst_only_unfreeze_enc_1223
   log_dir: ./result/ckpt/generation
   output_dir: ./result/ckpt/generation
   distributed: &distributed true # not actually used, use torchrun to run distributed training
-  dist_eval: true
+  dist_eval: false
   mode: train #train or eval
 
 dataset:
   dataset_name: AlignedColoRadar
-  root_dir: /data/ruijiezzz/dataset/processed_coloradar
-  split_file: split_indoor_june.json
+  root_dir: /home/federico/WayOut/RaLD/processed_coloradar
+  split_file: my_split.json
   # split_file: 
   #   hallway: split_mini_hallway_june.json
   #   lab: split_mini_arpg_lab_june.json
@@ -23,7 +23,7 @@ dataset:
   radar_type: scRadar         # in [scRadar, ccRadar], ccRadar not supported yet
 
   use_cache_latent: &cache false
-  cache_latent_base_dir: /storage/dataset/zrj/RadarAR/latent_cache
+  cache_latent_base_dir: /home/federico/WayOut/RaLD/latent_cache
   cache_latent_sub_dir: kl_d512_m512_l32/indoor_aniso_150_kl_single_layer
 
   lidar:
@@ -67,10 +67,10 @@ dataset:
 
   # dataloader config
   batch_size: 8
-  num_workers: 24
+  num_workers: 4
   pin_mem: true
   eval_batch_size: 1
-  eval_num_workers: 12
+  eval_num_workers: 4
   # batch_size: 2
   # num_workers: 1
   # pin_mem: false
@@ -93,7 +93,7 @@ train:
   accum_iter: 1
   warmup_epochs: 2
   min_lr: 1e-6 
-  resume: path/to/diffusion/ckpt.pth
+  resume: /home/federico/WayOut/RaLD/pretrained/generation/checkpoint-99.pth
 
   dist_on_itp: false
   distributed: *distributed
@@ -134,7 +134,7 @@ ar_model:
 
 lidar_ae:
   name: kl_d512_m512_l32_mix
-  ckpt: path/to/ae/ckpt.pth
+  ckpt: /home/federico/WayOut/RaLD/pretrained/ae/checkpoint-149.pth
   latent_std: 1
 
 radar_enc:

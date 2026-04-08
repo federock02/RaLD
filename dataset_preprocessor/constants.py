@@ -5,14 +5,24 @@ import numpy as np
 EXCLUDE_DIR_NAMES = ['calib']
 
 ## hard code the transformation matrix, define in calib/base_to_lidar.txt and calib/base_to_single_chip.txt
-BASED_TO_RADAR = {
-    "translation": [-0.145, 0.09, -0.025],
-    "quaternion": [0.0, 0.0, 0.706825181105, 0.707388269167]
-}
+# Extrinsic parameters from the base frame to the radar and lidar, obtained from the calibration process
+# BASED_TO_RADAR = {
+#     "translation": [-0.145, 0.09, -0.025],
+#     "quaternion": [0.0, 0.0, 0.706825181105, 0.707388269167]
+# }
 
+# BASED_TO_LIDAR = {
+#     "translation": [-0.075, -0.02, 0.03618],
+#     "quaternion": [0.0, 0.0, 0.721382357437, -0.692536998563]
+# }
+
+BASED_TO_RADAR = {
+    "translation": [0.423, -0.034, 0.465],
+    "quaternion": [0.0, 0.0, 0.0, 1.0]
+}
 BASED_TO_LIDAR = {
-    "translation": [-0.075, -0.02, 0.03618],
-    "quaternion": [0.0, 0.0, 0.721382357437, -0.692536998563]
+    "translation": [0.265, 0.0, 0.537],
+    "quaternion": [0.0, 0.0, 0.0, 1.0]
 }
 
 WAVELENGTH_TO_APERTURE_RATIO = 0.4972  # degrees
@@ -24,6 +34,7 @@ T_BASED_TO_LIDAR = np.eye(4)
 T_BASED_TO_LIDAR[:3, :3] = Rotation.from_quat(BASED_TO_LIDAR["quaternion"]).as_matrix()
 T_BASED_TO_LIDAR[:3, 3] = BASED_TO_LIDAR["translation"]
 
+# 4x4 rigid body transformation matrix from single-chip radar frame to lidar frame, obtained by T_radar_to_lidar = np.linalg.inv(T_based_to_radar) @ T_based_to_lidar
 T_RADAR_TO_LIDAR = np.linalg.inv(T_BASED_TO_RADAR) @ T_BASED_TO_LIDAR
 # print('Translation:', T_RADAR_TO_LIDAR[:3, 3])
 # print("Rotation in Euler angles (xyz):", Rotation.from_matrix(T_RADAR_TO_LIDAR[:3, :3]).as_euler('xyz', degrees=True))

@@ -6,6 +6,7 @@
 # --------------------------------------------------------
 
 import math
+import os
 import sys
 from typing import Iterable
 import copy
@@ -69,6 +70,7 @@ def train_one_epoch(model: EDMPrecond,  vae: KLAutoEncoder, criterion: EDMLoss,
         pc = pc.to(device, non_blocking=True)
         if radar_cube is not None:
             radar_cube = radar_cube.to(device, non_blocking=True)
+        print(f'radar_cube stats: min={radar_cube.min():.4f} max={radar_cube.max():.4f} mean={radar_cube.mean():.4f}')
 
 
         with torch.no_grad():
@@ -137,7 +139,8 @@ def train_one_epoch(model: EDMPrecond,  vae: KLAutoEncoder, criterion: EDMLoss,
 
 @torch.no_grad()
 def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
-             args=None, radar_enc:RadarAutoencoder|None=None, ema_params=None):
+             args=None, radar_enc:RadarAutoencoder|None=None, ema_params=None,
+             output_threshold=0.0):
     criterion_BCE = torch.nn.BCEWithLogitsLoss()
 
     metric_logger = misc.MetricLogger(delimiter="  ")
@@ -192,6 +195,14 @@ def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
 
                 cond_type = args.ar_model.configs.cond_type
                 if cond_type == 'radar':
+                    # print(f'radar_cube encoded: min={radar_cube.min():.4f} max={radar_cube.max():.4f} std={radar_cube.std():.4f}')
+                    print(f'radar_cube entering model: shape={radar_cube.shape} mean={radar_cube.mean():.4f} std={radar_cube.std():.4f}')
+                    # print per-channel stats
+                    for ch in range(radar_cube.shape[-1] if radar_cube.ndim == 5 else radar_cube.shape[1]):
+                        if radar_cube.ndim == 5:
+                            print(f'  ch{ch}: mean={radar_cube[...,ch].mean():.4f} std={radar_cube[...,ch].std():.4f}')
+                        else:
+                            print(f'  ch{ch}: mean={radar_cube[:,ch].mean():.4f} std={radar_cube[:,ch].std():.4f}')
                     sampled_tokens = model.sample(cond=radar_cube, batch_seeds=None,cond_type=cond_type).to(torch.float32)   
 
             if args.eval.get('iou_test_only', False):
@@ -226,7 +237,7 @@ def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
             else:
                 loss = criterion_BCE(outputs, labels)
                             
-        threshold = 0
+        threshold = output_threshold
 
         pred = torch.zeros_like(outputs)
         pred[outputs>=threshold] = 1
@@ -326,7 +337,9 @@ def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
                     base_dir = args.eval.store_base_dir
                     B = sampled_tokens.shape[0]
                     for i in range(B):
-                        seq_name = Path(data_dict['radar_path'][0][i]).parent.parent.parent.name
+                        seq_name = Path(data_dict['radar_path'][0][i]).parent.parent.parent.parent.name
+                        radar_type = Path(data_dict['radar_path'][0][i]).parent.parent.parent.name
+                        seq_name = os.path.join(seq_name, radar_type)
                         save_dir = Path(base_dir) / args.eval.exp_name / seq_name / args.eval.save_pc_dir_name
                         ensure_path_exists(save_dir)
                         if data_iter_step == 0:
@@ -335,7 +348,12 @@ def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
                         save_path = save_dir / data_idx
                         pred_o3d = o3d.geometry.PointCloud()
                         pred_o3d.points = o3d.utility.Vector3dVector(pred)
-                        o3d.io.write_point_cloud(str(save_path), pred_o3d)                    
+                        o3d.io.write_point_cloud(str(save_path), pred_o3d)   
+                        # save ground truth
+                        gt_o3d = o3d.geometry.PointCloud()
+                        gt_o3d.points = o3d.utility.Vector3dVector(ground_truth)
+                        gt_save_path = save_dir / (Path(data_dict['radar_path'][0][i]).stem + "_gt.ply")
+                        o3d.io.write_point_cloud(str(gt_save_path), gt_o3d)                 
 
             metric_logger.meters['cd'].update(np.mean(cd), n=batch_size)
 
@@ -354,7 +372,7 @@ def evaluate(data_loader, model:EDMPrecond, vae: KLAutoEncoder, device,
 
     return {k: meter.global_avg for k, meter in metric_logger.meters.items()}
 
-def cache_latents(vae: KLAutoEncoder, data_loader, device, cache_base_path):
+def cache_latents(vae: KLAutoEncoder, data_loader, device, cache_base_path, output_threshold=0.0):
     """
     Cache the latents of the training data.
     """
@@ -386,7 +404,7 @@ def cache_latents(vae: KLAutoEncoder, data_loader, device, cache_base_path):
             else:
                 raise NotImplementedError(f"VAE type {type(vae)} is not supported")
             
-        threshold = 0
+        threshold = output_threshold
         pred = torch.zeros_like(outputs)
         pred[outputs>=threshold] = 1
 

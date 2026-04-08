@@ -63,20 +63,19 @@ def save_radarcube(radarcube:np.array, save_path:Path)->None:
     return
 
 def load_radar_data(radar_config, radar_path:Path):
-    loaded_data = np.fromfile(radar_path,dtype = "int16")
-    # print("loaded_data", loaded_data.shape)
-    # print(radar_config.numTxChan, radar_config.numRxChan,radar_config.numChirpsPerFrame, radar_config.numAdcSamples)
-    loaded_data_numpy_adc = loaded_data.reshape((radar_config.numTxChan, radar_config.numRxChan, 
-                                                 radar_config.numChirpsPerFrame, radar_config.numAdcSamples, 2))
-    # print(loaded_data_numpy_adc.shape)
-    # print("loaded_data_numpy_adc", type(loaded_data_numpy_adc))
-    
-    I = loaded_data_numpy_adc[:, :, :, :, 0]
-    Q = loaded_data_numpy_adc[:, :, :, :, 1]
+    loaded_data = np.fromfile(radar_path, dtype = "int16")
+    loaded_data_numpy_adc = loaded_data.reshape((
+        radar_config.numChirpsPerFrame,
+        radar_config.numTxChan,
+        radar_config.numRxChan,
+        radar_config.numAdcSamples,
+        2
+    ))
+    Q = loaded_data_numpy_adc[:, :, :, :, 0]
+    I = loaded_data_numpy_adc[:, :, :, :, 1]
     loaded_data_numpy_adc= I + 1j * Q
-    # 去除直流分量
+    loaded_data_numpy_adc = loaded_data_numpy_adc.transpose(1, 2, 0, 3)  # (Tx, Rx, Chirp, Sample)
     loaded_data_numpy_adc -= np.mean(loaded_data_numpy_adc)
-
     return loaded_data_numpy_adc
 
 def load_npy_radar_data(radar_config, radar_path:Path):
@@ -85,7 +84,7 @@ def load_npy_radar_data(radar_config, radar_path:Path):
     # print(radar_config.numTxChan, radar_config.numRxChan,radar_config.numChirpsPerFrame, radar_config.numAdcSamples)
     loaded_data_numpy_adc = loaded_data.reshape((radar_config.numTxChan, radar_config.numRxChan, 
                                                  radar_config.numChirpsPerFrame, radar_config.numAdcSamples))
-    # 去除直流分量
+    # remove DC component
     loaded_data_numpy_adc -= np.mean(loaded_data_numpy_adc)
 
     return loaded_data_numpy_adc
@@ -127,7 +126,8 @@ def _subproc_process_radar(params):
             adc_data = load_radar_data(radar_config, adc_file)  # (Tx, Rx, Chirp, Sample)
         elif adc_file.suffix == ".npy":
             adc_data = load_npy_radar_data(radar_config,adc_file)     # (Tx, Rx, Chirp, Sample)
-        RAEmap = RAEIVVmap(adc_data, radar_config, tx_array, rx_array)  #(range, azimuth, elevation, 3)               
+        RAEmap = RAEIVVmap(adc_data, radar_config, tx_array, rx_array)  #(range, azimuth, elevation, 3)
+        # print(f"Processed radar file {adc_file.name} with shape {RAEmap.shape}")
 
         # save radarcube
         out_dir_i = out_dir / f"{i:04d}.bin"

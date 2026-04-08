@@ -1,3 +1,206 @@
+"""
+================================================================================
+RADAR DSP UTILITIES — dataset_preprocessor/utils/radardsp.py
+================================================================================
+
+PURPOSE:
+    Low-level radar signal processing primitives for FMCW MIMO radar systems.
+    Provides the mathematical building blocks called by RAEIVVmap() in
+    radar_preprocessing.py: virtual array synthesis, velocity compensation,
+    physical bin computation, and CFAR detection algorithms.
+    All functions operate on numpy arrays and assume calibrated IQ data as input.
+
+CONSTANTS:
+    C = 299792458.0 m/s — speed of light
+    NUMBER_AZIMUTH_BINS_MIN = 32   — minimum FFT size for azimuth
+    NUMBER_ELEVATION_BINS_MIN = 32 — minimum FFT size for elevation
+    NUMBER_DOPPLER_BINS_MIN = 16   — minimum FFT size for Doppler
+    NUMBER_RANGE_BINS_MIN = 128    — minimum FFT size for range
+
+================================================================================
+FUNCTIONS — GROUPED BY PURPOSE
+================================================================================
+
+────────────────────────────────────────────────────────────────────────────────
+VIRTUAL ARRAY SYNTHESIS
+────────────────────────────────────────────────────────────────────────────────
+
+virtual_array(adc_samples, txl, rxl)
+    Constructs the virtual aperture from physical TX/RX antenna measurements.
+
+    The MIMO virtual array concept: in TDM-MIMO, each TX-RX pair (i,j) acts
+    as a monostatic radar at the midpoint between TX_i and RX_j, called the
+    virtual phase center. Its position in the antenna grid is:
+        virtual_pos(i,j) = (txl[i].az + rxl[j].az, txl[i].el + rxl[j].el)
+    in units of half-wavelengths. With Ntx=3 TX and Nrx=4 RX, this creates
+    12 virtual elements whose positions span a 2D aperture for simultaneous
+    azimuth and elevation resolution.
+
+    Implementation: iterates over all (TX, RX) pairs and accumulates each
+    pair's contribution at its virtual position in the output array. When
+    multiple pairs map to the same position (spatial overlap), their signals
+    are summed coherently, effectively increasing SNR at that position.
+
+    Input:  adc_samples (Ntx, Nrx, Nc, Ns) complex
+    Output: va (Nel, Naz, Nc, Ns) complex
+        Nel = max(txl.el) + max(rxl.el) + 1  — virtual elevation extent
+        Naz = max(txl.az) + max(rxl.az) + 1  — virtual azimuth extent
+    NOTE: txl and rxl rows are structured as [antenna_idx, azimuth, elevation]
+    in half-wavelength grid units.
+
+steering_matrix(txl, rxl, az, el)
+    Computes the array steering vector matrix for arbitrary (az, el) angles.
+    Used for model-based beamforming (not used in RAEIVVmap which uses FFT
+    beamforming instead, but available for MVDR or Capon beamformers).
+    The steering vector for virtual element at (laz, lel) and angle (az, el):
+        s = exp(j*π*(laz*cos(az)*sin(el) + lel*cos(el)))
+    This is the standard narrowband far-field steering vector where element
+    positions are normalized to half-wavelength units.
+
+────────────────────────────────────────────────────────────────────────────────
+VELOCITY COMPENSATION
+────────────────────────────────────────────────────────────────────────────────
+
+velocity_compensation(ntx, nc)
+    Generates the TDM-MIMO phase correction matrix applied after Doppler FFT.
+
+    Problem: In TDM-MIMO, TX antenna i fires during chirps [i, i+Ntx, i+2*Ntx, ...].
+    Between consecutive chirps of the same TX, the target moves by v*Tc meters
+    (Tc = chirp repetition interval), inducing a phase shift of:
+        φ = 2π * (2v/λ) * Tc
+    But between consecutive chirps in the TDM sequence (fired by different TXs),
+    the inter-chirp interval is still Tc, so the Doppler phase accumulates
+    uniformly across all chirps regardless of which TX fired. This causes TX_i's
+    contribution to appear at a Doppler frequency offset of i/Ntx relative to
+    TX_0, breaking the coherence needed for virtual array beamforming.
+
+    Correction: multiply each TX channel i's chirp samples by:
+        vcomp[i,c] = exp(-j*2π * (i*c) / (Ntx*Nc))
+    where c is the chirp index centered at 0 (range: [-Nc/2, Nc/2)).
+    This is a linear phase ramp in chirp index, equivalent to a Doppler shift
+    of -i/Ntx bins, exactly canceling the TDM-induced offset.
+
+    Implementation:
+        tl = [0, 1, ..., Ntx-1]
+        cl = [-Nc/2, ..., Nc/2-1]
+        tcl = kron(tl, cl) / (Ntx * Nc)        — outer product / normalization
+        vcomp = exp(-2j*π*tcl).reshape(Ntx, 1, Nc, 1)
+    Shape (Ntx, 1, Nc, 1) broadcasts correctly against (Ntx, Nrx, Nc, Nr).
+
+────────────────────────────────────────────────────────────────────────────────
+PHYSICAL BIN COMPUTATION
+────────────────────────────────────────────────────────────────────────────────
+
+_get_bins(ns, nc, na, ne, radar_config)
+    Computes the physical axis values (meters, m/s, radians) for each FFT bin.
+    Called in RAEIVVmap to convert Doppler bin indices to physical velocities.
+
+    Range bins (get_range_bins):
+        rmax = Fs * C / (2 * Kr)      — maximum unambiguous range
+        rres = rmax / ns              — range resolution per bin
+        rbins = [0, rres, 2*rres, ..., rmax)   in meters
+
+    Velocity bins (get_velocity_bins):
+        vmax = C / (fstart * 4 * Tc * Ntx)   — maximum unambiguous velocity
+        vres = 2*vmax / nv
+        vbins = [-vmax, ..., +vmax)   in m/s
+        Negative = approaching, positive = receding.
+        The 1/(Ntx) factor in vmax accounts for the effective PRF reduction
+        in TDM-MIMO — each TX fires at 1/Ntx of the full chirp rate.
+
+    Azimuth bins:
+        d = 0.5 * (f_center / F_design)   — element spacing normalized to λ/2
+        AZIMUTH_FOV from config in radians
+        abins = -arcsin(spatial_freq / (2π*d))   in radians
+        Negated to match the sign convention in cartesian2polar() in lidar.py.
+
+    Elevation bins: same formula as azimuth with ELEVATION_FOV.
+
+get_max_range(fs, fslope):
+    R_max = Fs * C / (2 * Kr)
+    Fundamental FMCW range equation: the maximum beat frequency that can be
+    represented is Fs/2, corresponding to a target at R_max.
+
+get_range_resolution(ns, fs, fslope):
+    δR = C / (ns * Kr / Fs) = C / B
+    where B = ns*Kr/Fs is the effective chirp bandwidth. With windowing
+    (is_adc_filtered=True) the resolution is not halved since the window
+    broadens the main lobe by ~1.5-2x depending on window type.
+
+get_velocity_resolution(nc, fstart, tc):
+    δv = λ / (Tc * Nc) where λ = C/fstart
+    Standard Doppler resolution: inversely proportional to the coherent
+    processing interval (CPI = Tc * Nc).
+
+fft_size(size):
+    Returns the next power of 2 ≥ size for efficient FFT computation.
+
+────────────────────────────────────────────────────────────────────────────────
+CFAR DETECTION ALGORITHMS
+────────────────────────────────────────────────────────────────────────────────
+    NOTE: These CFAR functions are NOT used in the main RAEIVVmap() pipeline
+    for generating training heatmaps. They are used in cache_test_cfar.py
+    to generate CFAR point detections used as query helper points during
+    generation model inference.
+
+os_cfar(samples, ws, ngc, tos, order_statistic_fraction)
+    1D Ordered Statistic CFAR detector.
+    For each Cell Under Test (CUT) at index idx:
+        - Collects ws/2 training cells before and after the CUT,
+          excluding ngc guard cells adjacent to the CUT on each side.
+          Guard cells prevent the target's own signal from contaminating
+          the noise estimate.
+        - Sorts training cells and takes the k-th value as noise estimate,
+          where k = int(ws * order_statistic_fraction).
+          OS-CFAR is more robust than CA-CFAR (Cell Averaging) in
+          multi-target environments where nearby targets would inflate
+          the noise estimate.
+        - Declares detection if: samples[idx] > tcells[k] * tos
+          tos (threshold over statistics) controls the false alarm rate.
+    Returns binary detection mask.
+
+nq_cfar_2d(samples, ws, ngc, quantile, tos)
+    2D N-th Quantile CFAR detector operating on (range, azimuth) slices.
+    Extends OS-CFAR to 2D by using a rectangular training region around
+    each CUT, with guard cells in both dimensions. The noise estimate is
+    the quantile-th quantile of all training cells collected from the
+    four rectangular regions (above, below, left, right of the guard zone).
+    Returns detection mask and list of ObjectDetected instances with
+    (velocity_idx, range_idx, SNR) attributes.
+
+mask_real_2d(cfar_power, radar_config, ws, ngc, quantile, tos)
+    3D CFAR operating on the full (elevation, azimuth, Doppler, range) cube.
+    For each (elevation, azimuth) slice:
+        - Finds the Doppler bin with maximum power per range cell
+        - Applies 2D CFAR in the (Doppler, range) plane around that bin
+        - Records detection mask and physical Doppler velocity
+    This is computationally expensive (O(Ne*Na*Nr*ws²)) and intended for
+    offline processing only. Returns (mask, doppler_velocity) arrays of
+    shape (Ne, Na, Nr).
+
+ObjectDetected
+    Simple data class storing the bin indices and SNR of a detected target:
+        vidx: Doppler bin index
+        ridx: range bin index
+        aidx: azimuth bin index (set externally, not by CFAR)
+        eidx: elevation bin index (set externally, not by CFAR)
+        snr:  signal-to-noise ratio at detection
+
+================================================================================
+ADAPTATION NOTES FOR CUSTOM IWR1443 DEPLOYMENT
+================================================================================
+    virtual_array() and velocity_compensation() are hardware-agnostic and
+    work with any MIMO configuration given correct txl/rxl antenna layouts.
+    _get_bins() requires matching radar_config fields to your waveform:
+        Fs, Kr, StartFrequency, chirpRampTime, adc_start_time, Ideltime,
+        numTxChan, angles_DOA_az, angles_DOA_el, F_design
+    All of these come from the .cfg file flashed to the radar — ensuring
+    your waveform matches ColoRadar's 1843_coloradar.yml guarantees that
+    the physical bin values and therefore the model's spatial calibration
+    remain consistent with the training data distribution.
+================================================================================
+"""
+
 """Radar Digital Signal Processing.
 
 This radar signal processing module provides the necessary tools to
@@ -107,6 +310,7 @@ def virtual_array(adc_samples: np.array,
             # When a given azimuth and elevation position is already
             # populated, the new value is added to the previous to have
             # a strong signal feedback
+            # print(f'Adding contribution of TX{tidx}-RX{ridx} to virtual array position (az={taz+raz}, el={tel+rel})')
             va[tel+rel, taz+raz, :, :] += adc_samples[tidx, ridx, :, :]
     return va
 

@@ -1,5 +1,5 @@
 system: 
-  device: cuda:1
+  device: cuda:0
   # device: &device cuda:2
   seed: 1024
   expname: indoor_cone_aniso_nrom_1223
@@ -12,8 +12,8 @@ system:
 
 dataset:
   dataset_name: AlignedColoRadar
-  root_dir: /data/ruijiezzz/dataset/processed_coloradar
-  split_file: split_indoor_june.json
+  root_dir: /home/federico/WayOut/RaLD/processed_coloradar
+  split_file: my_split.json
   # split_file: 
   #   hallway: split_mini_hallway_june.json
   #   lab: split_mini_arpg_lab_june.json
@@ -41,15 +41,15 @@ dataset:
     query_ratio: 0.0625
     norm_isotropy: False   # isotropic along each axis with different scales of each axis
     norm_anisotropy: True  # normalize each axis separately with the largest scale
-    cache_voxel: True  # whether to use cached voxel data
-    view_cone_mode: True  # whether to use view cone mode
+    cache_voxel: False  # whether to use cached voxel data
+    view_cone_mode: True  # whether to use view cone mode (frustrum-based voxelization) or not (cubic voxelization)
     
   # dataloader config
-  batch_size: 4 #14
-  num_workers: 20
+  batch_size: 1 #14
+  num_workers: 1
   pin_mem: True
   eval_batch_size: 1
-  eval_num_workers: 12
+  eval_num_workers: 1
 
 train:
   vol_weight: 0.1
@@ -57,9 +57,9 @@ train:
 
   clip_grad: 10
   start_epoch: 0
-  epochs: 150 
-  save_ckpt_freq: 5  # save checkpoint every 5 epochs
-  eval_freq: 5  # evaluate every 5 epochs
+  epochs: 2 
+  save_ckpt_freq: 1  # save checkpoint every 5 epochs
+  eval_freq: 1  # evaluate every 5 epochs
   lr: null
   blr: 1e-4
   weight_decay: 0.05
@@ -87,9 +87,9 @@ lidar_ae:
   # latent_std: 1
 
 eval:
-  ckpt: path/to/ae/ckpt.pth
+  ckpt: /home/federico/WayOut/RaLD/pretrained/ae/checkpoint-149,pth
   inference:
-    num_query_points: 500000
+    num_query_points: 50000
     fps_ratio: 0.0512
 
   freq: 1

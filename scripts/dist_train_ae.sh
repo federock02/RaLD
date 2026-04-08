@@ -1,12 +1,13 @@
 # !/bin/bash
-cd $pwd/..
+cd /home/federico/WayOut/RaLD
 
-export CUDA_VISIBLE_DEVICES=0,1
+export CUDA_VISIBLE_DEVICES=0
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
  
 # if you want to eval the model, just change config file to version for eval
 
-config=configs/ae/ae_indoor_cfg_aniso_mix_view_cone.yml
-n_gpus=2
+config=configs/ae/ae_indoor_cfg_aniso_mix_view_cone_eval.yml
+n_gpus=1
 
 main_script=main_ae.py
 

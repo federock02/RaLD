@@ -461,6 +461,11 @@ class ColoRadarDataset(Dataset):
         if self.config.radar.norm_dopp:
             out_radar[:,:,:,1] = out_radar[:,:,:,1] / self.config.radar.max_dopp
 
+        # Zero out Doppler channel if not used
+        # print(self.config.radar)
+        if not self.config.radar.get('use_radar_dopp', False):
+            out_radar[:,:,:,1] = 0.0
+
         # Upsample the radar cube
         if self.config.radar.get('upsample', False):
             assert self.config.radar.input_r_dim == self.config.radar.tgt_r_dim, \

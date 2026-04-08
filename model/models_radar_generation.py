@@ -234,7 +234,7 @@ class LatentArrayTransformer(nn.Module):
 
 def edm_sampler(
     net, latents, class_labels=None, cond_type=None,randn_like=torch.randn_like,
-    num_steps=18, sigma_min=0.002, sigma_max=80, rho=7,
+    num_steps=18, sigma_min=0.002, sigma_max=80, rho=7, # og num_steps=18, sigma_min=0.002, sigma_max=80, rho=7,
     # S_churn=40, S_min=0.05, S_max=50, S_noise=1.003,
     S_churn=0, S_min=0, S_max=float('inf'), S_noise=1,
 ):
@@ -384,6 +384,7 @@ class EDMPrecond(torch.nn.Module):
             x = radar_cube.permute(0, 4, 1, 2, 3)
             x = self.radar_enc(x)   #(B, C_out, R, A, E)
             # (B, C, R, A, E) -> (B, R, A, E, C)
+            # print(f'radar_enc output: min={x.min():.4f} max={x.max():.4f} std={x.std():.4f}')
             radar_cube = x.permute(0, 2, 3, 4, 1)
 
         # project the radar tokens to the latent space
@@ -403,6 +404,13 @@ class EDMPrecond(torch.nn.Module):
 
         # flatten the radar tokens
         radar_tokens = radar_tokens.view(radar_tokens.shape[0], -1, self.radar_token_channel)   # [B, R*A*E, C]
+        # print(f'radar_tokens final: min={radar_tokens.min():.4f} max={radar_tokens.max():.4f} std={radar_tokens.std():.4f}')
+        if not hasattr(self, '_prev_tokens'):
+            self._prev_tokens = radar_tokens.detach().clone()
+        else:
+            diff = (radar_tokens - self._prev_tokens).abs()
+            # print(f'radar_tokens diff from prev: mean={diff.mean():.4f} max={diff.max():.4f}')
+            self._prev_tokens = radar_tokens.detach().clone()
 
         return radar_tokens
 

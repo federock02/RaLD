@@ -19,7 +19,7 @@ single_chip_mode:
     ###### voxel mode end #######
 
     ###### view cone mode #######
-    pc_range: [0, -90, -20, 15.8, 90, 20] # [-r, -az, -el, r, az, el], az and el are in degrees
+    pc_range: [0, -90, -20, 15.86, 90, 20] # [-r, -az, -el, r, az, el], az and el are in degrees
     voxel_size: [0.05, 0.25, 0.5]  # [r, az, el], in meters and degrees, [316, 720, 80] max
     ###### view cone mode #######
 
