@@ -70,7 +70,7 @@ def train_one_epoch(model: EDMPrecond,  vae: KLAutoEncoder, criterion: EDMLoss,
         pc = pc.to(device, non_blocking=True)
         if radar_cube is not None:
             radar_cube = radar_cube.to(device, non_blocking=True)
-        print(f'radar_cube stats: min={radar_cube.min():.4f} max={radar_cube.max():.4f} mean={radar_cube.mean():.4f}')
+        # print(f'radar_cube stats: min={radar_cube.min():.4f} max={radar_cube.max():.4f} mean={radar_cube.mean():.4f}')
 
 
         with torch.no_grad():

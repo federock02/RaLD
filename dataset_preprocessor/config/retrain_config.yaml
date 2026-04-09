@@ -1,6 +1,6 @@
-root_dir: /home/federico/WayOut/RaLD/my_data/retrain
-output_dir: /home/federico/WayOut/RaLD/processed_retrain
-voxel_output_dir: /home/federico/WayOut/RaLD/voxel_cache
+root_dir: /home/federico/WayOut/RaLD_clean/processed_eval
+output_dir: /home/federico/WayOut/RaLD_clean/processed_eval
+voxel_output_dir: /home/federico/WayOut/RaLD_clean/voxel_cache
 # voxel_output_dir: /storage/dataset/zrj/coloradar_voxel
 num_workers: 5
 single_chip_mode:
@@ -21,5 +21,5 @@ single_chip_mode:
   radar:
     num_range_bins: 128
     range_bin_width: 0.07822
-    config: /home/federico/WayOut/RaLD/dataset_preprocessor/config/ti_1843_config_retrain.yaml
-    antenna_file_path: /home/federico/WayOut/RaLD/dataset_preprocessor/config/antenna_array.txt
+    config: /home/federico/WayOut/RaLD_clean/dataset_preprocessor/config/ti_1843_config_retrain.yaml
+    antenna_file_path: /home/federico/WayOut/RaLD_clean/dataset_preprocessor/config/antenna_array.txt

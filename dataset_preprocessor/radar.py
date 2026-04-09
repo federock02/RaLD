@@ -138,7 +138,7 @@ import matplotlib.pyplot as plt
 def arg_parser():
     parser = argparse.ArgumentParser(description="Preprocessing Radar data")
     parser.add_argument("--config", type=str, 
-                        default="dataset_preprocessor/config/coloradar_config.yaml",)
+                        default="dataset_preprocessor/config/retrain_config.yaml",)
     parser.add_argument("--mode", type=str, 
                         default="sc", choices=["sc", "cc"],
                         help="Mode to convert data, sc: single-chip radar, cs: cascade radar")
@@ -174,12 +174,6 @@ def save_radarcube(radarcube:np.array, save_path:Path)->None:
 
 def load_radar_data(radar_config, radar_path:Path):
     loaded_data = np.fromfile(radar_path, dtype = "int16")
-    # print("loaded_data", loaded_data.shape)
-    # print(radar_config.numTxChan, radar_config.numRxChan,radar_config.numChirpsPerFrame, radar_config.numAdcSamples)
-    # loaded_data_numpy_adc = loaded_data.reshape((radar_config.numTxChan, radar_config.numRxChan, 
-    #                                              radar_config.numChirpsPerFrame, radar_config.numAdcSamples, 2))
-    # I = loaded_data_numpy_adc[:, :, :, :, 0]
-    # Q = loaded_data_numpy_adc[:, :, :, :, 1]
     loaded_data_numpy_adc = loaded_data.reshape((
         radar_config.numChirpsPerFrame,
         radar_config.numTxChan,
@@ -192,7 +186,6 @@ def load_radar_data(radar_config, radar_path:Path):
     loaded_data_numpy_adc= I + 1j * Q
     loaded_data_numpy_adc = loaded_data_numpy_adc.transpose(1, 2, 0, 3)  # (Tx, Rx, Chirp, Sample)
     loaded_data_numpy_adc -= np.mean(loaded_data_numpy_adc)
-
     return loaded_data_numpy_adc
 
 def _subproc_process_radar(params):

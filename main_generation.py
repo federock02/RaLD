@@ -287,6 +287,16 @@ def main(args):
 
     model.to(device)
     model_without_ddp = model
+    if args.ar_model.configs.get('unfreeze_radar_enc', False):
+        print("Freezing all model parameters except radar encoder")
+        for name, param in model_without_ddp.named_parameters():
+            if 'radar_enc' not in name:
+                param.requires_grad = False
+        # verify
+        trainable = [(n, p.numel()) for n, p in model_without_ddp.named_parameters() if p.requires_grad]
+        print(f"Trainable parameters: {sum(p for _,p in trainable)/1e6:.2f}M")
+        for n, p in trainable[:10]:
+            print(f"  {n}: {p}")
     n_parameters = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
     print("Model = %s" % str(model_without_ddp))
@@ -322,7 +332,10 @@ def main(args):
         model = torch.nn.parallel.DistributedDataParallel(model, device_ids=[args.train.gpu], find_unused_parameters=False)
         model_without_ddp = model.module
 
-    optimizer = torch.optim.AdamW(model_without_ddp.parameters(), lr=args.train.lr)
+    optimizer = torch.optim.AdamW(
+        [p for p in model_without_ddp.parameters() if p.requires_grad],
+        lr=args.train.lr
+    )
     loss_scaler = NativeScaler()
 
     criterion = models_radar_generation.__dict__['EDMLoss']()

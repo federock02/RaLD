@@ -90,7 +90,14 @@ class ColoRadarDataset(Dataset):
 
         if self.sampling:
             try:
-                points_ind = np.random.default_rng().choice(points.shape[0], self.num_samples, replace=False)
+                num_available_points = points.shape[0]
+                if num_available_points >= self.num_samples:
+                    # We have enough points, sample without replacement (ideal)
+                    points_ind = np.random.default_rng().choice(num_available_points, self.num_samples, replace=False)
+                else:
+                    # Not enough points, sample with replacement to pad the array
+                    points_ind = np.random.default_rng().choice(num_available_points, self.num_samples, replace=True)
+                # points_ind = np.random.default_rng().choice(points.shape[0], self.num_samples, replace=False)
                 points = points[points_ind]
             except:
                 print(f"Error sampling points from {points.shape[0]} points")

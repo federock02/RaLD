@@ -12,24 +12,23 @@ SEQ_DIR = Path('/home/federico/WayOut/RaLD/processed_coloradar/13_03_26_ground_f
 # SEQ_DIR = Path('/home/federico/WayOut/RaLD/processed_coloradar/ec_hallways_run1')
 SEQ_DIR = Path('/home/federico/WayOut/RaLD/processed_rfbeam/rf_beam_rec_0')
 
-# SEQ_DIR2 = Path('/home/federico/WayOut/RaLD/processed_coloradar/ec_hallways_run1')
+SEQ_DIR2 = Path('/home/federico/WayOut/RaLD/processed_coloradar/ec_hallways_run1')
 
 if len(sys.argv) > 1:
     SEQ_DIR = Path(sys.argv[1])
     print(f'Using radar data from: {SEQ_DIR}')
 
 
-RADAR_DIR = SEQ_DIR / 'single_chip/radarcube_high_res'
-SHAPE = (128, 32, 16, 3)
-# RADAR_DIR = SEQ_DIR / 'single_chip/radarcube_raw'
-# SHAPE = (128, 8, 2, 3)
+# RADAR_DIR = SEQ_DIR / 'single_chip/radarcube_high_res'
+# SHAPE = (128, 32, 16, 3)
+RADAR_DIR = SEQ_DIR / 'single_chip/radarcube_raw'
+SHAPE = (128, 8, 2, 3)
 LIDAR_DIR = SEQ_DIR / 'lidar_sc'
 # LIDAR_DIR = SEQ_DIR / 'single_chip/radar_cfar_low_thrd'
 ELEVATION_SLICE = 0
 
 radar_files = sorted(RADAR_DIR.glob('*.bin'), key=lambda x: int(x.stem))
-# radar_files2 = sorted(RADAR_DIR2.glob('*.bin'), key=lambda x: int(x.stem))
-lidar_files = sorted(LIDAR_DIR.glob('*.bin'), key=lambda x: int(x.stem))    
+lidar_files = sorted(LIDAR_DIR.glob('*.bin'), key=lambda x: int(x.stem))
 assert len(radar_files) == len(lidar_files), f'Mismatch: {len(radar_files)} radar vs {len(lidar_files)} lidar'
 
 state = {'idx': 0}
@@ -55,10 +54,7 @@ def load_and_plot(idx):
     print(f'Loading radar data from: {radar_files[idx]}')
     print(f"Radar file: {radar_files[idx]}")
     data = np.fromfile(radar_files[idx], dtype=np.float32).reshape(SHAPE)
-    # data2 = np.fromfile(radar_files2[idx], dtype=np.float32).reshape(SHAPE)
     ra = data[:, :, ELEVATION_SLICE, 0]
-    # ra2 = data2[:, :, ELEVATION_SLICE, 0]
-    # ra = ra - ra2  # simple background subtraction to highlight dynamic objects
     ax_radar.clear()
     im = ax_radar.imshow(ra, aspect='auto', origin='lower', vmin=-2.5, vmax=45)
     ax_radar.set_title(f'Radar R-A slice  [{idx+1}/{len(radar_files)}]  {radar_files[idx].name}')

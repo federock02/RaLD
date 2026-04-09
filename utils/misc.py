@@ -321,7 +321,7 @@ def save_model(args, epoch, model, model_without_ddp, optimizer, loss_scaler, em
         model.save_checkpoint(save_dir=args.output_dir, tag="checkpoint-%s" % epoch_name, client_state=client_state)
 
 
-def load_model(args, model_without_ddp, optimizer, loss_scaler, ema=False,device=None):
+def load_model(args, model_without_ddp, optimizer, loss_scaler, ema=False, device=None):
     if args.system.mode == 'eval':
         resume_path = args.eval.ckpt
     elif args.system.mode == 'train':
@@ -333,35 +333,47 @@ def load_model(args, model_without_ddp, optimizer, loss_scaler, ema=False,device
                 return model_params, ema_params
             else:
                 return None, None
-
         else:
             resume_path = args.train.resume
     else:
-        raise NotImplementedError ("Only 'train' or 'eval' mode is supported")
+        raise NotImplementedError("Only 'train' or 'eval' mode is supported")
+        
     if resume_path.startswith('https'):
         checkpoint = torch.hub.load_state_dict_from_url(
             resume_path, map_location='cpu', check_hash=True)
     else:
         checkpoint = torch.load(resume_path, map_location='cpu')
+        
+    # 1. Load the model weights
     model_without_ddp.load_state_dict(checkpoint['model'])
     print("Checkpoint %s" % resume_path)
+    
+    # Check if fine-tuning
+    is_fine_tuning = hasattr(args.train, 'fine_tune') and args.train.fine_tune
+
+    # 2. Only load optimizer & scheduler if NOT fine-tuning
     if 'optimizer' in checkpoint \
         and 'epoch' in checkpoint \
-        and args.system.mode == 'train':
+        and args.system.mode == 'train' \
+        and not is_fine_tuning:
+        
         optimizer.load_state_dict(checkpoint['optimizer'])
         args.train.start_epoch = checkpoint['epoch'] + 1
         if 'scaler' in checkpoint:
             loss_scaler.load_state_dict(checkpoint['scaler'])
         print("With optim & sched!")
-    if hasattr(args.train, 'fine_tune') and args.train.fine_tune:
-        args.trian.start_epoch = 0
-        print("Fine-tuning from scratch, start_epoch set to 0")
+        
+    # 3. Handle Fine-Tuning specific setup
+    if is_fine_tuning:
+        args.train.start_epoch = 0
+        print("Fine-tuning from scratch, optimizer ignored, start_epoch set to 0")
+        
     if ema:
         model_params = list(model_without_ddp.parameters())
         ema_state_dict = checkpoint['model_ema']
         ema_params = [ema_state_dict[name].to(device) for name, _ in model_without_ddp.named_parameters()]
         return model_params, ema_params
-    else :
+    else:
         return None, None
 
 def all_reduce_mean(x):

@@ -1,0 +1,17 @@
+{
+  "train": [
+    "floor1",
+    "floor2",
+    "parking1",
+    "parking21",
+    "parking22",
+    "parking23",
+    "parkingoutdoor"
+    ],
+  "val":   [
+    "floor3"
+    ],
+  "test":  [
+    "floor0"
+    ]
+}

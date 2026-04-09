@@ -10,8 +10,6 @@ F_design: 76.8
 
 range_fftsize: 128
 doppler_fftsize: 128
-angle_fftsize: 32
-elevation_fftsize: 32
 ANGLE_fftsize: 8
 ELEVATION_fftsize: 2
 

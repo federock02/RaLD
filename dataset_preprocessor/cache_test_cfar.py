@@ -27,7 +27,7 @@ import torch as th
 def arg_parser():
     parser = argparse.ArgumentParser(description="Convert Radar data to Lidar data")
     parser.add_argument("--config", type=str, 
-                        default="dataset_preprocessor/config/coloradar_config_test_set.yaml",)
+                        default="dataset_preprocessor/config/retrain_config_test_set.yaml",)
     parser.add_argument("--mode", type=str, 
                         default="sc", choices=["sc", "cc"],
                         help="Mode to convert data, sc: single-chip radar, cs: cascade radar")
@@ -75,7 +75,6 @@ def load_radar_data(radar_config, radar_path:Path):
     loaded_data_numpy_adc= I + 1j * Q
     loaded_data_numpy_adc = loaded_data_numpy_adc.transpose(1, 2, 0, 3)  # (Tx, Rx, Chirp, Sample)
     loaded_data_numpy_adc -= np.mean(loaded_data_numpy_adc)
-
     return loaded_data_numpy_adc
 
 def _subproc_process_radar(params):

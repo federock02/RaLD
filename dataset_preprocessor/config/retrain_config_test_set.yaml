@@ -1,9 +1,9 @@
-root_dir: /home/federico/WayOut/RaLD/my_data/retrain
-output_dir: /home/federico/WayOut/RaLD/processed_retrain
-voxel_output_dir: /home/federico/WayOut/RaLD/voxel_cache
+root_dir: /home/federico/WayOut/RaLD_clean/processed_eval
+output_dir: /home/federico/WayOut/RaLD_clean/processed_eval
+voxel_output_dir: /home/federico/WayOut/RaLD_clean/voxel_cache
 # voxel_output_dir: /storage/dataset/zrj/coloradar_voxel
 
-split_file: retrain_split.json
+split_file: retrain_split_eval.json
 split: test
 num_workers: 5
 single_chip_mode:

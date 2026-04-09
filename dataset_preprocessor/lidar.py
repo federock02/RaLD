@@ -140,7 +140,7 @@ from utils.utils import ensure_path_exists
 def arg_parser():
     parser = argparse.ArgumentParser(description="Preprocessing LiDAR data")
     parser.add_argument("--config", type=str, 
-                        default="dataset_preprocessor/config/coloradar_config.yaml",)
+                        default="dataset_preprocessor/config/retrain_config.yaml",)
     parser.add_argument("--mode", type=str, 
                         default="sc", choices=["sc", "cc"],
                         help="Mode to convert data, sc: single-chip radar, cs: cascade radar")

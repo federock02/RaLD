@@ -2,29 +2,29 @@ import numpy as np
 from pathlib import Path
 import matplotlib.pyplot as plt
 
-# files_paths = ["12_21_2020_ec_hallways_run1",
-#                 "2_23_2021_edgar_army_run5",
-#                 "13_03_26_ground_floor_1",
-#                 "13_03_26_ground_floor_2",
-#                 "13_03_26_office",
-#                 "13_03_26_office_1"
-#             ]
 
-files_paths = ["2_radars_test_18_03_0/rf",
-              "2_radars_test_18_03_1/rf"
-            ]
-
-# files_paths = ["12_21_2020_ec_hallways_run1",
-#                 "2_23_2021_edgar_army_run5"]
+files_paths = [
+    "floor0",
+    "floor1",
+    "floor2",
+    "floor3",
+    "parking1",
+    "parking21",
+    "parking22",
+    "parkingoutdoor",
+    ]
 
 # Store per-file stats
 all_max = {}
 all_min = {}
 all_mean = {}
+sum_max = 0
+sum_min = 0
+sum_mean = 0
+count = 0
 
 for file in files_paths:
-    # cube_dir = Path(f'/home/federico/WayOut/RaLD/processed_coloradar/{file}/single_chip/radarcube_raw')
-    cube_dir = Path(f'/home/federico/WayOut/RaLD/processed_rfbeam/{file}/single_chip/radarcube_raw')
+    cube_dir = Path(f'/home/federico/WayOut/RaLD_clean/processed/{file}/single_chip/radarcube_raw')
     files = sorted(cube_dir.glob('*.bin'), key=lambda x: int(x.stem.split('_')[-1]) if '_' in x.stem else int(x.stem))[:200]
 
     print(f"Considering file {file}")
@@ -43,8 +43,12 @@ for file in files_paths:
     all_mean[file] = mean_intensities
 
     print(f"Max intensities: {max_intensities.mean()}")
+    sum_max += max_intensities.sum()
     print(f"Min intensities: {min_intensities.mean()}")
+    sum_min += min_intensities.sum()
     print(f"Mean intensities: {mean_intensities.mean()}")
+    sum_mean += mean_intensities.sum()
+    count += len(max_intensities)
 
 # Plot the results
 color_map = plt.cm.get_cmap('tab10', len(files_paths))
@@ -58,6 +62,11 @@ for ax, title, data_dict in zip(axes, titles, data_dicts):
         ax.hist(data_dict[file], bins=20, color=color_map(i), alpha=0.7, label=file)
         ax.axvline(data_dict[file].mean(), color=color_map(i), linestyle='dashed', linewidth=3)
     ax.set_title(title)
+
+# print average max, min, mean across all files
+print(f"Average max intensity across all files: {sum_max / count}")
+print(f"Average min intensity across all files: {sum_min / count}")
+print(f"Average mean intensity across all files: {sum_mean / count}")
 
 axes[0].legend(fontsize=6, loc='upper right')
 plt.tight_layout()

@@ -11,15 +11,15 @@ system:
 
 dataset:
   dataset_name: AlignedColoRadar
-  root_dir: /home/federico/WayOut/RaLD/processed_retrain
-  split_file: retrain_split.json
+  root_dir: /home/federico/WayOut/RaLD_clean/processed_eval
+  split_file: retrain_split_eval.json
   radar_type: scRadar
-  use_cache_latent: &cache false
-  cache_latent_base_dir: /storage/dataset/zrj/RadarAR/latent_cache
+  use_cache_latent: &cache true
+  cache_latent_base_dir: /home/federico/WayOut/RaLD_clean/result/latent_cache
   cache_latent_sub_dir: kl_d512_m512_l32_mix/indoor_aniso_view_cone/
 
   use_pred_latent: &pred_cache false
-  pred_latent_base_dir: result/generated_results
+  pred_latent_base_dir: /home/federico/WayOut/RaLD_clean/result/generated_results
   pred_latent_sub_dir: mix_indoor_inst_only_unfreeze_enc_0619
 
   use_query_helper: &query_helper true
@@ -42,7 +42,7 @@ dataset:
     norm_isotropy: &norm_iso False   # isotropic along each axis with different scales of each axis
     norm_anisotropy: &norm_aniso True  # normalize each axis separately with the largest scale
     # norm_anisotropy: False  # normalize each axis separately with the largest scale
-    cache_voxel: True
+    cache_voxel: False
     view_cone_mode: True  # whether to use view cone mode
 
   radar:
@@ -55,7 +55,7 @@ dataset:
     tgt_a_dim: 64
     tgt_e_dim: 32
     norm_intensity: True
-    max_intensity: 37 # dB # og 45
+    max_intensity: 32 # dB # og 45
     norm_dopp: True
     max_dopp: 2.8 # m/s
 
@@ -69,12 +69,14 @@ dataset:
 train:
   use_cache_latent: *cache
   manual_noise_from_vae: false
+
+  fine_tune: True  # set to true for fine-tuning, false for training from scratch
   
   clip_grad: 10
   start_epoch: 0
-  epochs: &epochs 1
-  save_ckpt_freq: 10  # save checkpoint every 10 epochs
-  eval_freq: 1  # evaluate every 1 epochs
+  epochs: &epochs 20
+  save_ckpt_freq: 4  # save checkpoint every 4 epochs
+  eval_freq: 2  # evaluate every 2 epochs
   lr: &lr null
   blr: 1e-5
   weight_decay: 0.02
@@ -82,7 +84,7 @@ train:
   accum_iter: 1
   warmup_epochs: 2
   min_lr: 1e-6 
-  resume: '/home/federico/WayOut/RaLD/pretrained/generation/checkpoint-99.pth' # set to null for training from scratch
+  resume: '/home/federico/WayOut/RaLD_clean/pretrained/generation/checkpoint-99.pth' # set to null for training from scratch
   dist_on_itp: false
   distributed: *distributed
   world_size: 1
@@ -122,7 +124,7 @@ ar_model:
 
 lidar_ae:
   name: kl_d512_m512_l32_mix
-  ckpt: /home/federico/WayOut/RaLD/pretrained/ae/checkpoint-149.pth
+  ckpt: /home/federico/WayOut/RaLD_clean/pretrained/ae/checkpoint-149.pth
   latent_std: 1
 
 radar_enc:
@@ -130,9 +132,9 @@ radar_enc:
   ckpt: path/to/radar_enc/ckpt.pth  # not actually used when unfreeze_radar_enc is true
 
 eval:
-  ckpt: '/home/federico/WayOut/RaLD/pretrained/generation/checkpoint-99.pth'
+  ckpt: '/home/federico/WayOut/RaLD_clean/pretrained/generation/checkpoint-99.pth'
   inference:
-    num_query_points: 50000
+    num_query_points: 150000
     fps_ratio: 0.0512
 
     ############## Add query setting ##############
@@ -141,11 +143,11 @@ eval:
     query_aug_num: *query_aug_num
 
     refine_query: true
-    refine_query_aug_num: 50000
+    refine_query_aug_num: 250000
     refine_query_scale: 10
     ############## Add query setting end ##############
 
-  occupancy_threshold: 0.5
+  occupancy_threshold: 0
 
   freq: 5
   use_test_set: true
