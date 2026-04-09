@@ -3,8 +3,7 @@ libs/
 __pycache__/
 *.pyc
 output/
-result/
-result
+result/ckpt/
 metrics/
 
 test.py
